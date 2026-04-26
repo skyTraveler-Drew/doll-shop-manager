@@ -1,0 +1,111 @@
+version: '3.8'
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: -mysql
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD:-root_password}
+      - MYSQL_DATABASE=${MYSQL_DATABASE:-doll-shop-manager_db}
+      - MYSQL_USER=${MYSQL_USER:-doll-shop-manager_user}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD:-doll-shop-manager_password}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin" ,"ping","-h","localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: doll-shop-manager-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zookeeper:
+    image: bitnami/zookeeper:latest
+    container_name: doll-shop-manager-zookeeper
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+    ports:
+      - "2181:2181"
+    volumes:
+      - zookeeper_data:/bitnami
+    healthcheck:
+      test: ["CMD", "echo ruok | nc -w 3 localhost 2181 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: bitnami/kafka:latest
+    container_name: doll-shop-manager-kafka
+    depends_on:
+      - zookeeper
+    environment:
+      - KAFKA_BROKER_ID=1
+      - KAFKA_ZOOKEEPER_CONNECT=zookeeper:2181
+      - KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092
+      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - ALLOW_PLAINTEXT_LISTENER=yes
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafka_data:/bitnami
+    healthcheck:
+      test: ["CMD", "bash", "-lc", "echo > /dev/tcp/localhost/9092 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: src/main/java
+      dockerfile: Dockerfile
+    image: doll-shop-manager-app:local
+    container_name: doll-shop-manager-app
+    restart: unless-stopped
+    depends_on:
+      - mysql
+      - redis
+      - kafka
+    environment:
+      - SPRING_PROFILES_ACTIVE=${SPRING_PROFILES_ACTIVE:-local}
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL:-jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-doll-shop-manager_db}?useSSL=false&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME:-${MYSQL_USER:-doll-shop-manager_user}}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD:-${MYSQL_PASSWORD:-doll-shop-manager_password}}
+      - SPRING_REDIS_HOST=redis
+      - SPRING_REDIS_PORT=6379
+      - SPRING_KAFKA_BOOTSTRAP-SERVERS=kafka:9092
+      # 日志路径 / 文件名（Spring Boot 可以从这些 env 里读取）
+      - LOGGING_FILE_PATH=${LOGGING_FILE_PATH:-/logs}
+      - LOGGING_FILE_NAME=${LOGGING_FILE_NAME:-doll-shop-manager-app.log}
+      - LOGGING_FILE_MAX-SIZE=${LOGGING_FILE_MAX-SIZE:-50MB}
+      - LOGGING_FILE_MAX-HISTORY=${LOGGING_FILE_MAX-HISTORY:-30}
+      - LOGGING_FILE_TOTAL-SIZE-CAP=${LOGGING_FILE_TOTAL-SIZE-CAP:-5GB}
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./logs:/logs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  mysql_data:
+  redis_data:
+  kafka_data:
+  zookeeper_data:

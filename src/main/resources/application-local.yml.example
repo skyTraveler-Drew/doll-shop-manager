@@ -1,0 +1,101 @@
+# application-local.yml.example - 本地开发示例配置（不要放真实密码到仓库）
+spring:
+  profiles: local
+  application:
+    name: doll-shop-manager-app                  # 对应 logback-spring.xml 中的 contextName
+  datasource:
+    url: jdbc:mysql://mysql:3306/doll-shop-manager_db?useSSL=false&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
+    username: doll-shop-manager_user
+    password: doll-shop-manager_password         # 本地示例密码（请在本地复制后替换）
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      minimum-idle: 1
+      maximum-pool-size: 10
+      connection-timeout: 30000
+
+  # JPA: 本地可用 update，生产请用 Flyway 管理且不要使用 ddl-auto:update
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+
+# Flyway migration 配置示例（可选）
+flyway:
+  enabled: true
+  locations: classpath:db/migration
+
+# Redis 配置（本地 docker-compose service 名称：redis）
+spring:
+  redis:
+    host: redis
+    port: 6379
+    # password:                      # 若你的本地 Redis 设置了密码，复制到本地文件时填写
+
+# Kafka（本地 docker-compose service 名称：kafka）
+spring:
+  kafka:
+    bootstrap-servers: kafka:9092
+    consumer:
+      group-id: doll-shop-manager-local-group
+      auto-offset-reset: earliest
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    # 当使用 Spring Kafka + JSON 反序列化时，请在本地替换为你的包：
+    # properties:
+    #   spring.json.trusted.packages: com.yourcompany.yourproject
+
+# MyBatis-Plus（常用）
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.example.doll-shop-manager.domain
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# Swagger / OpenAPI（springdoc）
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+# Actuator（本地可以全部暴露，生产需收窄）
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - info
+          - prometheus
+  endpoint:
+    health:
+      show-details: always
+
+# ---------- 与 logback-spring.xml 联动的 logging 配置 ----------
+# logback-spring.xml 会读取这些属性（使用 <springProperty>），用于设置日志文件路径/文件名/大小等；
+# 在 application-local.yml.example 中给出合理的默认值，便于本地测试。
+logging:
+  file:
+    path: ./logs                     # logback-spring.xml 的 LOG_PATH，容器中通常改为 /var/log/app 或使用 stdout
+    name: doll-shop-manager-app.log               # logback-spring.xml 的 LOG_FILE
+    max-size: 50MB                   # 示例：logback-spring.xml 的 LOG_MAX_FILE_SIZE
+    max-history: 30                  # logback-spring.xml 的 LOG_MAX_HISTORY
+    total-size-cap: 5GB              # logback-spring.xml 的 LOG_TOTAL_SIZE_CAP
+
+# 自定义应用配置示例（使用 @ConfigurationProperties）
+app:
+  feature:
+    enable-doll-shop-manager-data: true
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api
+
+# 开发选项：方便热部署或调试时使用
+spring:
+  devtools:
+    restart:
+      enabled: true

@@ -43,8 +43,9 @@ build/
 
 ### Spring / application secrets ###
 # 把真实的配置文件、凭据、密钥排除
-/application*.yml
+/src/main/resources/application.yml
 /application*.properties
+/src/main/resources/application-local.yml
 !.*/application*.yml.example
 !.*/application*.properties.example
 .env
