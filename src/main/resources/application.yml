@@ -1,0 +1,124 @@
+# application.yml - 通用配置（微服务 + Docker 环境变量注入）
+# 注意：不要在仓库中提交真实 secrets（如 MYSQL_PASSWORD），在本地/CI/容器中通过 env 或 secret 注入。
+
+spring:
+  application:
+    name: doll-shop-manager
+
+  # profiles: 推荐在运行时通过 SPRING_PROFILES_ACTIVE 注入；开发可设为 local
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}   # 推荐在本地/容器/CI 中注入（可改为 :local）
+
+  # 数据源 MySQL 8+
+  datasource:
+    url: "jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:doll_shop_manager}?useSSL=true&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8"
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      minimum-idle: 2
+      maximum-pool-size: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  # 数据迁移
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+  # JPA 配置（不用可删除）
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+
+  # Redis 缓存配置（Lettuce）
+  redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+        max-wait: 10000
+
+  # Spring Cache
+  cache:
+    type: redis
+
+  # Kafka
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP:doll-shop-manager-group}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: ${SPRING_KAFKA_TRUSTED_PACKAGES:com.dollshop.dollshopmanager.domain}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+    listener:
+      ack-mode: record
+
+# 服务端口
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    context-path: ${SERVER_CONTEXT_PATH:/api}
+
+# MyBatis-Plus
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.dollshop.dollshopmanager.domain
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: ${MYBATIS_LOG_IMPL:org.apache.ibatis.logging.nologging.NoLoggingImpl}
+  global-config:
+    db-config:
+      id-type: AUTO
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+# Swagger
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enable: false
+  swagger-ui:
+    path: /swagger-ui.html
+    enable: false
+    operationsSorter: method
+
+# Actuator 监控
+management:
+  endpoints:
+    web:
+      exposure:
+        include:
+          - health
+          - info
+          - metrics
+          - loggers
+  endpoint:
+    health:
+      show-details: when_authorized
+  server:
+    port: ${MANAGEMENT_PORT:${SERVER_PORT:9090}}
+
+# 日志
+logging:
+  level:
+    root: INFO
+    com.dollshop.dollshopmanager: INFO
+
+# 自定义配置
+app:
+  feature:
+    enable-doll-shop-manager-data: ${APP_FEATURE_ENABLE_DOLL_SHOP_MANAGER_DATA:false}
