@@ -1,0 +1,1 @@
+See AGENTS.md in project root for all project conventions, coding rules, package structure and database constraints.
